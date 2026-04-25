@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Depends, HTTPException, status, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager
 from sqlmodel import Session, select
 from typing import List, Annotated
 from datetime import timedelta
@@ -11,13 +12,14 @@ from auth import create_access_token, get_current_user, get_password_hash, verif
 from instagram_client import insta_manager
 from ai_agent import generate_caption
 
-app = FastAPI()
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
-
-@app.on_event("startup")
-def on_startup():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     create_db_and_tables()
     os.makedirs("media", exist_ok=True)
+    yield
+
+app = FastAPI(lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 @app.post("/auth/token", response_model=Token)
 async def login(form_data: UserCreate, session: SessionDep):
